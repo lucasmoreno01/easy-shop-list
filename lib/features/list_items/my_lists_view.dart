@@ -1,5 +1,5 @@
-import 'package:easy_shop_list/features/list_details/list_details_view.dart';
-import 'package:easy_shop_list/features/my_lists/my_lists_view_model.dart';
+import 'package:easy_shop_list/features/list_details/list_items_view.dart';
+import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -36,19 +36,22 @@ class MyListsView extends ConsumerWidget {
           ),
         ],
       ),
-      body: lists.isEmpty
+      body: lists.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => const _ListsErrorState(),
+        data: (items) => items.isEmpty
           ? const _EmptyListsState()
           : ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: lists.length,
+              itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
-                final list = lists[index];
+                final list = items[index];
                 return Card(
                   child: ListTile(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => const ListDetailsView(),
+                        builder: (_) => ListItemsView(listId: list.id),
                       ),
                     ),
                     leading: Icon(
@@ -75,6 +78,7 @@ class MyListsView extends ConsumerWidget {
                 );
               },
             ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreateListDialog(context, ref),
         icon: const Icon(Icons.add),
@@ -186,6 +190,24 @@ class _EmptyListsState extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ListsErrorState extends StatelessWidget {
+  const _ListsErrorState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          'Não foi possível carregar suas listas.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
       ),
     );
