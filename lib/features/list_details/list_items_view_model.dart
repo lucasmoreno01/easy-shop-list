@@ -72,7 +72,6 @@ class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
     if (current == null) return 'Não foi possível carregar a lista.';
 
     final updatedItems = current.where((item) => item.id != id).toList();
-
     return _persist(updatedItems);
   }
 

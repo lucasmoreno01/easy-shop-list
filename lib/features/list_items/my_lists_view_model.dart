@@ -17,7 +17,40 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
   MyListsRepository get _repository => ref.read(myListsRepositoryProvider);
 
   @override
-  Future<List<ListModel>> build() => _repository.getLists();
+  Future<List<ListModel>> build() async {
+    final itemsRepository = ref.read(listItemsRepositoryProvider);
+    final deletedLists = await _repository.getDeletedLists();
+    final now = DateTime.now();
+    final expiredLists = deletedLists.where((list) {
+      final deletedAt = list.deletedAt;
+      return deletedAt == null ||
+          now.difference(deletedAt) >= MyListsRepository.deletedListsRetention;
+    }).toList();
+    if (expiredLists.isNotEmpty) {
+      for (final list in expiredLists) {
+        await itemsRepository.clearItems(list.id);
+      }
+      await _repository.saveDeletedLists(
+        deletedLists
+            .where((list) => !expiredLists.any((expired) => expired.id == list.id))
+            .toList(),
+      );
+    }
+
+    final lists = await _repository.getLists();
+
+    return Future.wait(
+      lists.map((list) async {
+        final items = await itemsRepository.getItems(list.id);
+        return ListModel(
+          id: list.id,
+          name: list.name,
+          qtdItens: items.length,
+          totalPrice: list.totalPrice,
+        );
+      }),
+    );
+  }
 
   Future<String?> createList(String name) async {
     final trimmed = name.trim();
@@ -38,37 +71,49 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     final current = await _currentLists();
     if (current == null) return 'Não foi possível carregar as listas.';
 
+    ListModel? target;
+    for (final list in current) {
+      if (list.id == id) {
+        target = list;
+        break;
+      }
+    }
+    if (target == null) return null;
+
+    final deletedLists = await _repository.getDeletedLists();
     final updatedLists = current.where((list) => list.id != id).toList();
 
-    final error = await _persist(updatedLists);
-    if (error != null) return error;
-    if (!ref.mounted) return null;
-
     try {
-      await ref.read(listItemsRepositoryProvider).saveItems(id, const []);
-    } catch (e) {
-      throw Exception('Falha ao apagar os itens da lista $id: $e');
+      await _repository.saveDeletedLists([
+        ...deletedLists,
+        target.copyWith(deletedAt: DateTime.now()),
+      ]);
+      await _repository.saveLists(updatedLists);
+      if (ref.mounted) state = AsyncData(updatedLists);
+      return null;
+    } catch (_) {
+      try {
+        await _repository.saveDeletedLists(deletedLists);
+      } catch (_) {}
+      return 'Não foi possível mover a lista para a lixeira.';
     }
-
-    if (ref.mounted) ref.invalidate(listItemsViewModelProvider(id));
-
-    return null;
   }
 
   Future<String?> clearAllData() async {
     final current = await _currentLists();
     if (current == null) return 'Não foi possível carregar as listas.';
+    final deletedLists = await _repository.getDeletedLists();
 
     try {
       final itemsRepository = ref.read(listItemsRepositoryProvider);
-      for (final list in current) {
+      for (final list in [...current, ...deletedLists]) {
         await itemsRepository.clearItems(list.id);
       }
       await _repository.clearLists();
 
       if (!ref.mounted) return null;
       state = const AsyncData([]);
-      for (final list in current) {
+      for (final list in [...current, ...deletedLists]) {
         ref.invalidate(listItemsViewModelProvider(list.id));
       }
       return null;
