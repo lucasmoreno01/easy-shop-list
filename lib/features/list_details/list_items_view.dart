@@ -1,4 +1,5 @@
 import 'package:easy_shop_list/features/list_details/list_items_view_model.dart';
+import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -135,34 +136,60 @@ class ListItemsView extends ConsumerWidget {
                     );
                   }
 
-                  // TODO: Estilizar card, add dismissable e colocar preço, se tiver
                   return ListView.separated(
                     itemCount: items.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return ListTile(
-                        leading: Checkbox(
-                          value: item.bought,
-                          onChanged: (value) async {
-                            final error = await notifier.changeItemStatus(
-                              item.id,
-                              value ?? false,
-                            );
-                            if (!context.mounted) return;
-                            await _showError(context, error);
-                          },
-                        ),
-                        title: Text(item.name),
-                        subtitle: Text('Quantidade: ${item.qtdItens}'),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () async {
-                            final error = await notifier.deleteItem(item.id);
-                            if (!context.mounted) return;
-                            await _showError(context, error);
-                          },
-                        ),
+                      return _ItemCard(
+                        item: item,
+                        onToggle: (bought) async {
+                          final error = await notifier.changeItemStatus(
+                            item.id,
+                            bought,
+                          );
+                          if (!context.mounted) return;
+                          await _showError(context, error);
+                        },
+                        onRemove: () async {
+                          final shouldRemove = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text(
+                                'Remover item?',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              content: Text(
+                                'Deseja remover "${item.name}" da lista?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text(
+                                    'Cancelar',
+                                    style: TextStyle(color: Colors.black),
+                                  ),
+                                ),
+                                FilledButton(
+                                  style: ButtonStyle(
+                                    backgroundColor: WidgetStateProperty.all(
+                                      Theme.of(context).colorScheme.error,
+                                    ),
+                                  ),
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(true),
+                                  child: const Text('Remover'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (shouldRemove != true || !context.mounted) return;
+
+                          final error = await notifier.deleteItem(item.id);
+                          if (!context.mounted) return;
+                          await _showError(context, error);
+                        },
                       );
                     },
                   );
@@ -173,6 +200,80 @@ class ListItemsView extends ConsumerWidget {
             // TODO: Add Botão para remover todos os items e um para finalizar a lista onde ela e apagada e volta pra home
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({
+    required this.item,
+    required this.onToggle,
+    required this.onRemove,
+  });
+
+  final ListItemsModel item;
+  final Future<void> Function(bool bought) onToggle;
+  final Future<void> Function() onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = item.price;
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Checkbox(
+            value: item.bought,
+            onChanged: (value) => onToggle(value ?? false),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Qtd.: ${item.qtdItens}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (price != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              'R\$ ${price.toStringAsFixed(2).replaceAll('.', ',')}',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          IconButton(
+            tooltip: 'Remover item',
+            icon: const Icon(Icons.close),
+            onPressed: onRemove,
+          ),
+        ],
       ),
     );
   }
