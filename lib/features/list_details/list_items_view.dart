@@ -40,6 +40,15 @@ class ListItemsView extends ConsumerWidget {
     final itemsAsync = ref.watch(listItemsViewModelProvider(listId));
     final notifier = ref.read(listItemsViewModelProvider(listId).notifier);
 
+    final itemsWithPrice = (itemsAsync.value ?? []).where(
+      (item) => item.price != null,
+    );
+
+    final estimatedTotal = itemsWithPrice.fold<double>(
+      0,
+      (total, item) => total + item.price! * item.qtdItens,
+    );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Itens da Lista'), centerTitle: false),
       body: Padding(
@@ -47,7 +56,21 @@ class ListItemsView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // TODO: Adicionar total com opção de mostrar total, apenas se tiver itens com preço
+            if (itemsWithPrice.isNotEmpty)
+              Card(
+                child: ExpansionTile(
+                  initiallyExpanded: true,
+                  leading: const Icon(Icons.calculate_outlined),
+                  title: const Text('Total estimado'),
+                  expandedAlignment: Alignment.centerLeft,
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  children: [
+                    Text(
+                      'R\$ ${estimatedTotal.toStringAsFixed(2).replaceAll('.', ',')}',
+                    ),
+                  ],
+                ),
+              ),
             ElevatedButton(
               // Desabilitado enquanto carrega ou se o carregamento falhou
               onPressed: itemsAsync.hasValue
@@ -95,7 +118,6 @@ class ListItemsView extends ConsumerWidget {
                 ),
                 data: (items) {
                   if (items.isEmpty) {
-
                     // TODO: Criar um stateless wudget pra isso aqui e estikizar como na home
                     return const Center(
                       child: Text('Nenhum item na lista ainda.'),
