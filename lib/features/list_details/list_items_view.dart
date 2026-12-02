@@ -63,6 +63,17 @@ class ListItemsView extends ConsumerWidget {
                   leading: const Icon(Icons.calculate_outlined),
                   title: const Text('Total estimado'),
                   expandedAlignment: Alignment.centerLeft,
+
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide.none,
+                  ),
+
+                  collapsedShape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide.none,
+                  ),
+
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
                     Text(
