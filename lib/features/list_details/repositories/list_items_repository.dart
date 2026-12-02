@@ -22,4 +22,6 @@ class ListItemsRepository {
 
     await storage.saveList('items_$listId', data);
   }
+
+  Future<void> clearItems(String listId) => storage.remove('items_$listId');
 }
