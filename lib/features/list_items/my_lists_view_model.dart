@@ -16,7 +16,6 @@ final myListsViewModelProvider =
 class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
   MyListsRepository get _repository => ref.read(myListsRepositoryProvider);
 
-  /// Estado inicial: AsyncLoading até o repositório responder.
   @override
   Future<List<ListModel>> build() => _repository.getLists();
 
@@ -45,11 +44,10 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     if (error != null) return error;
     if (!ref.mounted) return null;
 
-    // Remove os itens da lista apagada para não deixar dados órfãos.
     try {
       await ref.read(listItemsRepositoryProvider).saveItems(id, const []);
-    } catch (_) {
-      // A lista já foi removida; itens órfãos não afetam a UI.
+    } catch (e) {
+      throw Exception('Falha ao apagar os itens da lista $id: $e');
     }
 
     if (ref.mounted) ref.invalidate(listItemsViewModelProvider(id));
@@ -74,8 +72,8 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
         ref.invalidate(listItemsViewModelProvider(list.id));
       }
       return null;
-    } catch (_) {
-      return 'Não foi possível apagar todos os dados.';
+    } catch (e) {
+      throw Exception('Falha ao apagar os dados: $e');
     }
   }
 
@@ -89,15 +87,14 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     }
   }
 
-  /// Salva e só então atualiza o estado. Retorna mensagem de erro ou null.
   Future<String?> _persist(List<ListModel> updatedLists) async {
     try {
       await _repository.saveLists(updatedLists);
       if (!ref.mounted) return null;
       state = AsyncData(updatedLists);
       return null;
-    } catch (_) {
-      return 'Não foi possível salvar as alterações.';
+    } catch (e) {
+      throw Exception('Falha ao salvar as listas: $e');
     }
   }
 }

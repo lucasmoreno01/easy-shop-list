@@ -1,19 +1,12 @@
 import 'package:easy_shop_list/core/theme/theme_mode_provider.dart';
-import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
+import 'package:easy_shop_list/features/settings/settings_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class SettingsView extends ConsumerStatefulWidget {
+class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
 
-  @override
-  ConsumerState<SettingsView> createState() => _SettingsViewState();
-}
-
-class _SettingsViewState extends ConsumerState<SettingsView> {
-  bool _isClearingData = false;
-
-  void _showAboutApp() {
+  void _showAboutApp(BuildContext context) {
     showAboutDialog(
       context: context,
       applicationName: 'Easy Shop List',
@@ -27,7 +20,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     );
   }
 
-  Future<void> _confirmClearData() async {
+  Future<void> _confirmClearData(BuildContext context, WidgetRef ref) async {
     final shouldClear = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -49,37 +42,44 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       ),
     );
 
-    if (shouldClear != true || !mounted) return;
+    if (shouldClear != true || !context.mounted) return;
 
-    setState(() => _isClearingData = true);
-    final error = await ref
-        .read(myListsViewModelProvider.notifier)
-        .clearAllData();
-    if (!mounted) return;
-
-    setState(() => _isClearingData = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error ?? 'Todos os dados foram apagados.')),
-    );
+    try {
+      await ref.read(settingsViewModelProvider.notifier).clearAllData();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Todos os dados foram apagados.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
-  Future<void> _setDarkMode(bool isDark) async {
+  Future<void> _setDarkMode(
+    BuildContext context,
+    WidgetRef ref,
+    bool isDark,
+  ) async {
     try {
       await ref
-          .read(themeModeProvider.notifier)
-          .setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
-    } catch (_) {
-      if (!mounted) return;
+          .read(settingsViewModelProvider.notifier)
+          .setDarkMode(isDark);
+    } catch (e) {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não foi possível salvar o tema.')),
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
       );
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final themeMode = ref.watch(themeModeProvider);
+    final isClearingData = ref.watch(settingsViewModelProvider);
     final isDarkMode =
         themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
@@ -101,7 +101,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             title: const Text('Sobre o App'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: _showAboutApp,
+            onTap: () => _showAboutApp(context),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -111,14 +111,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             leading: Icon(Icons.delete_outline, color: colors.error),
             title: const Text('Limpar Dados'),
-            trailing: _isClearingData
+            trailing: isClearingData
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.chevron_right),
-            onTap: _isClearingData ? null : _confirmClearData,
+            onTap: isClearingData
+                ? null
+                : () => _confirmClearData(context, ref),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           SwitchListTile(
@@ -129,7 +131,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             secondary: Icon(Icons.dark_mode_outlined, color: colors.primary),
             title: const Text('Modo escuro'),
             value: isDarkMode,
-            onChanged: _setDarkMode,
+            onChanged: (isDark) => _setDarkMode(context, ref, isDark),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
         ],
