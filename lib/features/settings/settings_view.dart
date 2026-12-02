@@ -1,5 +1,4 @@
 import 'package:easy_shop_list/core/theme/theme_mode_provider.dart';
-import 'package:easy_shop_list/core/widgets/app_bottom_navigation_bar.dart';
 import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,13 +19,11 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       applicationName: 'Easy Shop List',
       applicationVersion: 'Versão 0.1.0',
       applicationIcon: Icon(
-        Icons.shopping_basket_outlined,
+        Icons.shopping_cart_outlined,
         size: 36,
         color: Theme.of(context).colorScheme.primary,
       ),
-      children: const [
-        Text('Organize suas listas de compras em um só lugar.'),
-      ],
+      children: const [Text('Organize suas listas de compras em um só lugar.')],
     );
   }
 
@@ -62,9 +59,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 
     setState(() => _isClearingData = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error ?? 'Todos os dados foram apagados.'),
-      ),
+      SnackBar(content: Text(error ?? 'Todos os dados foram apagados.')),
     );
   }
 
@@ -85,15 +80,13 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final themeMode = ref.watch(themeModeProvider);
-    final isDarkMode = themeMode == ThemeMode.dark ||
+    final isDarkMode =
+        themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system &&
             Theme.of(context).brightness == Brightness.dark);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Configurações'),
-        centerTitle: false,
-      ),
+      appBar: AppBar(title: const Text('Configurações'), centerTitle: false),
       body: ListView(
         children: [
           ListTile(
@@ -140,12 +133,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
         ],
-      ),
-      bottomNavigationBar: AppBottomNavigationBar(
-        selectedIndex: 1,
-        onDestinationSelected: (index) {
-          if (index == 0) Navigator.of(context).pop();
-        },
       ),
     );
   }

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final themeModeProvider =
-    NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
+  ThemeModeController.new,
+);
 
 class ThemeModeController extends Notifier<ThemeMode> {
   static const _themeModeKey = 'theme_mode';
@@ -39,8 +40,8 @@ class ThemeModeController extends Notifier<ThemeMode> {
         (themeMode) => themeMode.name == savedThemeMode,
         orElse: () => ThemeMode.system,
       );
-    } catch (_) {
-      // Mantém o tema do sistema se não for possível ler a preferência.
+    } catch (e) {
+      throw Exception('Falha ao carregar o tema salvo: $e');
     }
   }
 }

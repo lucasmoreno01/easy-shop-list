@@ -1,4 +1,3 @@
-import 'package:easy_shop_list/core/widgets/app_bottom_navigation_bar.dart';
 import 'package:easy_shop_list/features/list_details/list_items_view.dart';
 import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
 import 'package:easy_shop_list/features/settings/settings_view.dart';
@@ -88,16 +87,7 @@ class MyListsView extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('Nova lista'),
       ),
-      bottomNavigationBar: AppBottomNavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 1) {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsView()),
-            );
-          }
-        },
-      ),
+   
     );
   }
 }
