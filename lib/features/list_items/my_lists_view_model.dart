@@ -57,6 +57,28 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     return null;
   }
 
+  Future<String?> clearAllData() async {
+    final current = await _currentLists();
+    if (current == null) return 'Não foi possível carregar as listas.';
+
+    try {
+      final itemsRepository = ref.read(listItemsRepositoryProvider);
+      for (final list in current) {
+        await itemsRepository.clearItems(list.id);
+      }
+      await _repository.clearLists();
+
+      if (!ref.mounted) return null;
+      state = const AsyncData([]);
+      for (final list in current) {
+        ref.invalidate(listItemsViewModelProvider(list.id));
+      }
+      return null;
+    } catch (_) {
+      return 'Não foi possível apagar todos os dados.';
+    }
+  }
+
   /// Aguarda o carregamento inicial. Retorna null se ele falhou, para não
   /// sobrescrever os dados salvos com uma lista incompleta.
   Future<List<ListModel>?> _currentLists() async {
