@@ -64,9 +64,7 @@ class SettingsView extends ConsumerWidget {
     bool isDark,
   ) async {
     try {
-      await ref
-          .read(settingsViewModelProvider.notifier)
-          .setDarkMode(isDark);
+      await ref.read(settingsViewModelProvider.notifier).setDarkMode(isDark);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,13 +102,25 @@ class SettingsView extends ConsumerWidget {
             onTap: () => _showAboutApp(context),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
+
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 4,
+            ),
+            secondary: Icon(Icons.dark_mode_outlined, color: colors.primary),
+            title: const Text('Modo escuro'),
+            value: isDarkMode,
+            onChanged: (isDark) => _setDarkMode(context, ref, isDark),
+          ),
+          const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,
               vertical: 4,
             ),
-            leading: Icon(Icons.delete_outline, color: colors.error),
-            title: const Text('Limpar Dados'),
+            leading: Icon(Icons.history_outlined, color: colors.primary),
+            title: const Text('Listas apagadas recentemente'),
             trailing: isClearingData
                 ? const SizedBox(
                     width: 20,
@@ -123,15 +133,15 @@ class SettingsView extends ConsumerWidget {
                 : () => _confirmClearData(context, ref),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
-          SwitchListTile(
+          ListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 20,
               vertical: 4,
             ),
-            secondary: Icon(Icons.dark_mode_outlined, color: colors.primary),
-            title: const Text('Modo escuro'),
-            value: isDarkMode,
-            onChanged: (isDark) => _setDarkMode(context, ref, isDark),
+            leading: Icon(Icons.delete_outline),
+            title: Text('Limpar Dados'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {},
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
         ],

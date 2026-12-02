@@ -44,11 +44,7 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     if (error != null) return error;
     if (!ref.mounted) return null;
 
-    try {
-      await ref.read(listItemsRepositoryProvider).saveItems(id, const []);
-    } catch (e) {
-      throw Exception('Falha ao apagar os itens da lista $id: $e');
-    }
+    await ref.read(listItemsRepositoryProvider).clearItems(id);
 
     if (ref.mounted) ref.invalidate(listItemsViewModelProvider(id));
 

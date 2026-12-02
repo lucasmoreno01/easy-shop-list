@@ -21,6 +21,53 @@ class MyListsView extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmDeleteList(
+    BuildContext context,
+    WidgetRef ref,
+    String listId,
+    String listName,
+  ) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          'Excluir lista?',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        content: Text('Deseja excluir "$listName" e todos os itens dela?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Colors.black),
+            ),
+          ),
+          FilledButton(
+            style: ButtonStyle(
+              backgroundColor: WidgetStateProperty.all(
+                Theme.of(context).colorScheme.error,
+              ),
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete != true || !context.mounted) return;
+
+    final error = await ref
+        .read(myListsViewModelProvider.notifier)
+        .deleteList(listId);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lists = ref.watch(myListsViewModelProvider);
@@ -33,9 +80,9 @@ class MyListsView extends ConsumerWidget {
           IconButton(
             tooltip: 'Configurações',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const SettingsView()),
-            ),
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const SettingsView())),
           ),
         ],
       ),
@@ -43,51 +90,55 @@ class MyListsView extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const _ListsErrorState(),
         data: (items) => items.isEmpty
-          ? const _EmptyListsState()
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final list = items[index];
-                return Card(
-                  child: ListTile(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ListItemsView(listId: list.id),
+            ? const _EmptyListsState()
+            : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final list = items[index];
+
+                  // TODO: Editar nome da lista
+                  return Card(
+                    child: ListTile(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ListItemsView(listId: list.id),
+                        ),
+                      ),
+                      leading: Icon(
+                        Icons.shopping_cart_outlined,
+                        size: 32,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      title: Text(
+                        list.name,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      subtitle: Row(children: [Text('${list.qtdItens} itens')]),
+                      trailing: IconButton(
+                        tooltip: 'Excluir lista',
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        onPressed: () => _confirmDeleteList(
+                          context,
+                          ref,
+                          list.id,
+                          list.name,
+                        ),
                       ),
                     ),
-                    leading: Icon(
-                      Icons.shopping_cart_outlined,
-                      size: 32,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    title: Text(
-                      list.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    subtitle: Row(children: [Text('${list.qtdItens} itens')]),
-                    trailing: IconButton(
-                      tooltip: 'Excluir lista',
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      onPressed: () => ref
-                          .read(myListsViewModelProvider.notifier)
-                          .deleteList(list.id),
-                    ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreateListDialog(context, ref),
         icon: const Icon(Icons.add),
         label: const Text('Nova lista'),
       ),
-   
     );
   }
 }

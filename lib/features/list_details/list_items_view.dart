@@ -79,6 +79,10 @@ class ListItemsView extends ConsumerWidget {
                   children: [
                     Text(
                       'R\$ ${estimatedTotal.toStringAsFixed(2).replaceAll('.', ',')}',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -136,9 +140,8 @@ class ListItemsView extends ConsumerWidget {
                     );
                   }
 
-                  return ListView.separated(
+                  return ListView.builder(
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
                       final item = items[index];
                       return _ItemCard(
@@ -221,60 +224,63 @@ class _ItemCard extends StatelessWidget {
     final price = item.price;
     final colors = Theme.of(context).colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          Checkbox(
-            value: item.bought,
-            onChanged: (value) => onToggle(value ?? false),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Checkbox(
+                value: item.bought,
+                onChanged: (value) => onToggle(value ?? false),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Qtd.: ${item.qtdItens}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
+              ),
+              if (price != null) ...[
+                const SizedBox(width: 12),
                 Text(
-                  'Qtd.: ${item.qtdItens}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
+                  'R\$ ${price.toStringAsFixed(2).replaceAll('.', ',')}',
+                  textAlign: TextAlign.end,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
-            ),
-          ),
-          if (price != null) ...[
-            const SizedBox(width: 12),
-            Text(
-              'R\$ ${price.toStringAsFixed(2).replaceAll('.', ',')}',
-              textAlign: TextAlign.end,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.bold,
+              IconButton(
+                tooltip: 'Remover item',
+                icon: const Icon(Icons.close),
+                iconSize: 18,
+                padding: const EdgeInsets.all(4),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                onPressed: onRemove,
               ),
-            ),
-          ],
-          IconButton(
-            tooltip: 'Remover item',
-            icon: const Icon(Icons.close),
-            onPressed: onRemove,
+            ],
           ),
-        ],
-      ),
+        ),
+        const Divider(height: 1, indent: 56),
+      ],
     );
   }
 }
