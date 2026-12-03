@@ -246,28 +246,34 @@ class _ItemRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(
-                  'R\$ ${price?.toStringAsFixed(2).replaceAll('.', ',')}',
-                  textAlign: TextAlign.end,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.bold,
+                  'Qtd.: ${item.qtdItens}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
-              IconButton(
-                tooltip: 'Remover item',
-                icon: const Icon(Icons.close),
-                iconSize: 18,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                onPressed: onRemove,
-              ),
-            ],
+            ),
           ),
-        ),
-        const Divider(height: 1, indent: 56),
-      ],
-    ));
+          if (price != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              'R\$ ${price.toStringAsFixed(2).replaceAll('.', ',')}',
+              textAlign: TextAlign.end,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          IconButton(
+            tooltip: 'Remover item',
+            icon: const Icon(Icons.close),
+            onPressed: onRemove,
+          ),
+        ],
+      ),
+    );
   }
 }
 
