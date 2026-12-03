@@ -1,5 +1,5 @@
 import 'package:easy_shop_list/core/storage/local_storage.dart';
-import 'package:easy_shop_list/features/list_items/models/my_lists_model.dart';
+import 'package:easy_shop_list/features/my_lists/models/my_lists_model.dart';
 
 class MyListsRepository {
   static const _key = 'my_lists';

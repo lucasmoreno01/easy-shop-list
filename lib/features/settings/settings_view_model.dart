@@ -1,5 +1,5 @@
 import 'package:easy_shop_list/core/theme/theme_mode_provider.dart';
-import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
+import 'package:easy_shop_list/features/my_lists/my_lists_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

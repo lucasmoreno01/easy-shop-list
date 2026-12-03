@@ -1,7 +1,7 @@
 
 
 import 'package:easy_shop_list/core/storage/local_storage.dart';
-import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
+import 'package:easy_shop_list/features/list_items/models/list_items_model.dart';
 
 class ListItemsRepository {
   final LocalStorageService storage;
