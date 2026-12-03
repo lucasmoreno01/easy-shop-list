@@ -1,7 +1,7 @@
 import 'package:easy_shop_list/core/storage/local_storage.dart';
-import 'package:easy_shop_list/features/list_details/list_items_view_model.dart';
-import 'package:easy_shop_list/features/list_items/models/my_lists_model.dart';
-import 'package:easy_shop_list/features/list_items/repositories/my_list_repository.dart';
+import 'package:easy_shop_list/features/list_items/list_items_view_model.dart';
+import 'package:easy_shop_list/features/my_lists/models/my_lists_model.dart';
+import 'package:easy_shop_list/features/my_lists/repositories/my_list_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final myListsRepositoryProvider = Provider<MyListsRepository>(

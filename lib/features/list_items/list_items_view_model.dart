@@ -1,6 +1,6 @@
 import 'package:easy_shop_list/core/storage/local_storage.dart';
-import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
-import 'package:easy_shop_list/features/list_details/repositories/list_items_repository.dart';
+import 'package:easy_shop_list/features/list_items/models/list_items_model.dart';
+import 'package:easy_shop_list/features/list_items/repositories/list_items_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final listItemsRepositoryProvider = Provider<ListItemsRepository>(
