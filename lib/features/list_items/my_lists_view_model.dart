@@ -17,7 +17,22 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
   MyListsRepository get _repository => ref.read(myListsRepositoryProvider);
 
   @override
-  Future<List<ListModel>> build() => _repository.getLists();
+  Future<List<ListModel>> build() async {
+    final lists = await _repository.getLists();
+    final itemsRepository = ref.read(listItemsRepositoryProvider);
+
+    return Future.wait(
+      lists.map((list) async {
+        final items = await itemsRepository.getItems(list.id);
+        return ListModel(
+          id: list.id,
+          name: list.name,
+          qtdItens: items.length,
+          totalPrice: list.totalPrice,
+        );
+      }),
+    );
+  }
 
   Future<String?> createList(String name) async {
     final trimmed = name.trim();

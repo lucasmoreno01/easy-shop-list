@@ -94,18 +94,21 @@ class MyListsView extends ConsumerWidget {
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 4),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final list = items[index];
-
-                  // TODO: Editar nome da lista
                   return Card(
                     child: ListTile(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ListItemsView(listId: list.id),
-                        ),
-                      ),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ListItemsView(listId: list.id),
+                          ),
+                        );
+                        if (context.mounted) {
+                          ref.invalidate(myListsViewModelProvider);
+                        }
+                      },
                       leading: Icon(
                         Icons.shopping_cart_outlined,
                         size: 32,

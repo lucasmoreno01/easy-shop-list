@@ -41,11 +41,11 @@ class ListItemsView extends ConsumerWidget {
     final itemsAsync = ref.watch(listItemsViewModelProvider(listId));
     final notifier = ref.read(listItemsViewModelProvider(listId).notifier);
 
-    final itemsWithPrice = (itemsAsync.value ?? []).where(
+    final pricedItems = (itemsAsync.value ?? []).where(
       (item) => item.price != null,
     );
 
-    final estimatedTotal = itemsWithPrice.fold<double>(
+    final estimatedMinimum = pricedItems.fold<double>(
       0,
       (total, item) => total + item.price! * item.qtdItens,
     );
@@ -57,12 +57,15 @@ class ListItemsView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (itemsWithPrice.isNotEmpty)
+            if (pricedItems.isNotEmpty)
               Card(
                 child: ExpansionTile(
                   initiallyExpanded: true,
                   leading: const Icon(Icons.calculate_outlined),
-                  title: const Text('Total estimado'),
+                  title: Text(
+                    'Mínimo estimado',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   expandedAlignment: Alignment.centerLeft,
 
                   shape: RoundedRectangleBorder(
@@ -78,11 +81,9 @@ class ListItemsView extends ConsumerWidget {
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
                     Text(
-                      'R\$ ${estimatedTotal.toStringAsFixed(2).replaceAll('.', ',')}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      'R\$ ${estimatedMinimum.toStringAsFixed(2).replaceAll('.', ',')}',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -118,7 +119,7 @@ class ListItemsView extends ConsumerWidget {
             Expanded(
               child: itemsAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, __) => Center(
+                error: (_, _) => Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -139,12 +140,12 @@ class ListItemsView extends ConsumerWidget {
                       child: Text('Nenhum item na lista ainda.'),
                     );
                   }
-
-                  return ListView.builder(
+                  return ListView.separated(
                     itemCount: items.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return _ItemCard(
+                      return _ItemRow(
                         item: item,
                         onToggle: (bought) async {
                           final error = await notifier.changeItemStatus(
@@ -208,8 +209,8 @@ class ListItemsView extends ConsumerWidget {
   }
 }
 
-class _ItemCard extends StatelessWidget {
-  const _ItemCard({
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
     required this.item,
     required this.onToggle,
     required this.onRemove,
@@ -224,43 +225,28 @@ class _ItemCard extends StatelessWidget {
     final price = item.price;
     final colors = Theme.of(context).colorScheme;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Checkbox(
-                value: item.bought,
-                onChanged: (value) => onToggle(value ?? false),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      'Qtd.: ${item.qtdItens}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (price != null) ...[
-                const SizedBox(width: 12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Checkbox(
+            value: item.bought,
+            onChanged: (value) => onToggle(value ?? false),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  'R\$ ${price.toStringAsFixed(2).replaceAll('.', ',')}',
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(
+                  'R\$ ${price?.toStringAsFixed(2).replaceAll('.', ',')}',
                   textAlign: TextAlign.end,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     color: colors.primary,
@@ -281,7 +267,7 @@ class _ItemCard extends StatelessWidget {
         ),
         const Divider(height: 1, indent: 56),
       ],
-    );
+    ));
   }
 }
 
@@ -337,7 +323,10 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Adicionar item'),
+      title: Text(
+        'Adicionar item',
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,7 +337,21 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
             onChanged: (_) => setState(() => errorMessage = null),
           ),
           const SizedBox(height: 8),
-          Text('Quantidade', style: Theme.of(context).textTheme.labelLarge),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Quantidade ',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              Text(
+                "(Unidade, Gramas, Litros, etc...)",
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
           TextField(
             controller: quantityController,
             keyboardType: TextInputType.number,

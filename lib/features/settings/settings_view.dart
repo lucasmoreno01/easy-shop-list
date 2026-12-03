@@ -24,7 +24,10 @@ class SettingsView extends ConsumerWidget {
     final shouldClear = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Limpar dados?'),
+        title: Text(
+          'Limpar dados?',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         content: const Text(
           'Todas as listas e seus itens serão apagados. Esta ação não pode '
           'ser desfeita.',
@@ -119,8 +122,9 @@ class SettingsView extends ConsumerWidget {
               horizontal: 20,
               vertical: 4,
             ),
-            leading: Icon(Icons.history_outlined, color: colors.primary),
-            title: const Text('Listas apagadas recentemente'),
+
+            leading: Icon(Icons.delete_outline),
+            title: Text('Limpar Dados'),
             trailing: isClearingData
                 ? const SizedBox(
                     width: 20,
@@ -138,8 +142,8 @@ class SettingsView extends ConsumerWidget {
               horizontal: 20,
               vertical: 4,
             ),
-            leading: Icon(Icons.delete_outline),
-            title: Text('Limpar Dados'),
+            leading: Icon(Icons.history_outlined, color: colors.primary),
+            title: const Text('Listas apagadas recentemente'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {},
           ),
