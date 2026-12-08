@@ -10,11 +10,12 @@ final myListsRepositoryProvider = Provider<MyListsRepository>(
 
 final myListsViewModelProvider =
     AsyncNotifierProvider<MyListsViewModel, List<ListModel>>(
-  MyListsViewModel.new,
-);
+      MyListsViewModel.new,
+    );
 
 class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
   MyListsRepository get _repository => ref.read(myListsRepositoryProvider);
+  Future<void> _pendingMutation = Future<void>.value();
 
   @override
   Future<List<ListModel>> build() async {
@@ -32,7 +33,9 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
       }
       await _repository.saveDeletedLists(
         deletedLists
-            .where((list) => !expiredLists.any((expired) => expired.id == list.id))
+            .where(
+              (list) => !expiredLists.any((expired) => expired.id == list.id),
+            )
             .toList(),
       );
     }
@@ -52,7 +55,7 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     );
   }
 
-  Future<String?> createList(String name) async {
+  Future<String?> createList(String name) => _enqueueMutation(() async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return 'Informe um nome para a lista.';
 
@@ -65,9 +68,27 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     );
 
     return _persist([...current, list]);
-  }
+  });
 
-  Future<String?> deleteList(String id) async {
+  Future<String?> renameList(String id, String name) =>
+      _enqueueMutation(() async {
+        final trimmed = name.trim();
+        if (trimmed.isEmpty) return 'Informe um nome para a lista.';
+
+        final current = await _currentLists();
+        if (current == null) return 'Não foi possível carregar as listas.';
+
+        final index = current.indexWhere((list) => list.id == id);
+        if (index == -1) return 'Esta lista não está mais disponível.';
+        final list = current[index];
+        if (list.name == trimmed) return null;
+
+        final updatedLists = [...current];
+        updatedLists[index] = list.copyWith(name: trimmed);
+        return _persist(updatedLists);
+      });
+
+  Future<String?> deleteList(String id) => _enqueueMutation(() async {
     final current = await _currentLists();
     if (current == null) return 'Não foi possível carregar as listas.';
 
@@ -97,9 +118,9 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
       } catch (_) {}
       return 'Não foi possível mover a lista para a lixeira.';
     }
-  }
+  });
 
-  Future<String?> clearAllData() async {
+  Future<String?> clearAllData() => _enqueueMutation(() async {
     final current = await _currentLists();
     if (current == null) return 'Não foi possível carregar as listas.';
     final deletedLists = await _repository.getDeletedLists();
@@ -120,6 +141,16 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     } catch (e) {
       throw Exception('Falha ao apagar os dados: $e');
     }
+  });
+
+  // Cada operação lê o estado resultante da anterior antes de salvar a coleção.
+  Future<String?> _enqueueMutation(Future<String?> Function() mutation) {
+    final result = _pendingMutation.then((_) => mutation());
+    _pendingMutation = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
   }
 
   /// Aguarda o carregamento inicial. Retorna null se ele falhou, para não

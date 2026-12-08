@@ -1,3 +1,4 @@
+import 'package:easy_shop_list/core/widgets/app_empty_state.dart';
 import 'package:easy_shop_list/features/list_details/list_items_view.dart';
 import 'package:easy_shop_list/features/list_items/my_lists_view_model.dart';
 import 'package:easy_shop_list/features/settings/settings_view.dart';
@@ -7,18 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class MyListsView extends ConsumerWidget {
   const MyListsView({super.key});
 
-  Future<void> _showCreateListDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final name = await showDialog<String>(
+  Future<void> _showListNameDialog(
+    BuildContext context, {
+    required Future<String?> Function(String) onSave,
+    String? initialName,
+  }) {
+    return showDialog<void>(
       context: context,
-      builder: (_) => const _CreateListDialog(),
+      barrierDismissible: false,
+      builder: (_) => _ListNameDialog(initialName: initialName, onSave: onSave),
     );
-
-    if (name != null && context.mounted) {
-      ref.read(myListsViewModelProvider.notifier).createList(name);
-    }
   }
 
   Future<void> _confirmDeleteList(
@@ -73,6 +72,7 @@ class MyListsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lists = ref.watch(myListsViewModelProvider);
+    final notifier = ref.read(myListsViewModelProvider.notifier);
 
     return Scaffold(
       appBar: AppBar(
@@ -92,7 +92,12 @@ class MyListsView extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => const _ListsErrorState(),
         data: (items) => items.isEmpty
-            ? const _EmptyListsState()
+            ? const AppEmptyState(
+                icon: Icons.shopping_basket_outlined,
+                title: 'Nenhuma lista por aqui',
+                description:
+                    'Toque em “Nova lista” para organizar suas próximas compras.',
+              )
             : ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: items.length,
@@ -121,18 +126,33 @@ class MyListsView extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       subtitle: Row(children: [Text('${list.qtdItens} itens')]),
-                      trailing: IconButton(
-                        tooltip: 'Excluir lista',
-                        icon: Icon(
-                          Icons.delete_outline,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        onPressed: () => _confirmDeleteList(
-                          context,
-                          ref,
-                          list.id,
-                          list.name,
-                        ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'Renomear lista',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _showListNameDialog(
+                              context,
+                              initialName: list.name,
+                              onSave: (name) =>
+                                  notifier.renameList(list.id, name),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Excluir lista',
+                            icon: Icon(
+                              Icons.delete_outline,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            onPressed: () => _confirmDeleteList(
+                              context,
+                              ref,
+                              list.id,
+                              list.name,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   );
@@ -140,7 +160,8 @@ class MyListsView extends ConsumerWidget {
               ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showCreateListDialog(context, ref),
+        onPressed: () =>
+            _showListNameDialog(context, onSave: notifier.createList),
         icon: const Icon(Icons.add),
         label: const Text('Nova lista'),
       ),
@@ -148,16 +169,21 @@ class MyListsView extends ConsumerWidget {
   }
 }
 
-class _CreateListDialog extends StatefulWidget {
-  const _CreateListDialog();
+class _ListNameDialog extends StatefulWidget {
+  const _ListNameDialog({this.initialName, required this.onSave});
+
+  final String? initialName;
+  final Future<String?> Function(String) onSave;
 
   @override
-  State<_CreateListDialog> createState() => _CreateListDialogState();
+  State<_ListNameDialog> createState() => _ListNameDialogState();
 }
 
-class _CreateListDialogState extends State<_CreateListDialog> {
-  final _nameController = TextEditingController();
+class _ListNameDialogState extends State<_ListNameDialog> {
+  late final _nameController = TextEditingController(text: widget.initialName);
   final _formKey = GlobalKey<FormState>();
+  bool _isSaving = false;
+  String? _saveError;
 
   @override
   void dispose() {
@@ -165,92 +191,83 @@ class _CreateListDialogState extends State<_CreateListDialog> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      Navigator.of(context).pop(_nameController.text.trim());
+  Future<void> _submit() async {
+    if (_isSaving || !_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+
+    String? error;
+    try {
+      error = await widget.onSave(_nameController.text.trim());
+    } catch (_) {
+      error = 'Não foi possível salvar a lista.';
     }
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() {
+      _isSaving = false;
+      _saveError = error;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        'Criar lista',
-        style: Theme.of(context).textTheme.headlineLarge,
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Nome da lista', style: Theme.of(context).textTheme.labelLarge),
-          Form(
-            key: _formKey,
-            child: TextFormField(
-              controller: _nameController,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Ex.: Compras da semana',
+    final theme = Theme.of(context);
+    final isRenaming = widget.initialName != null;
+
+    return PopScope(
+      canPop: !_isSaving,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(
+          isRenaming ? 'Renomear lista' : 'Criar lista',
+          style: theme.textTheme.headlineLarge,
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Form(
+              key: _formKey,
+              child: TextFormField(
+                controller: _nameController,
+                autofocus: true,
+                enabled: !_isSaving,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Nome da lista',
+                  hintText: 'Ex.: Compras da semana',
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Informe um nome para a lista'
+                    : null,
+                onFieldSubmitted: (_) => _submit(),
               ),
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Informe um nome para a lista'
-                  : null,
-              onFieldSubmitted: (_) => _submit(),
+            ),
+            if (_saveError case final error?) ...[
+              const SizedBox(height: 8),
+              Text(error, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: _isSaving ? null : _submit,
+            child: Text(
+              _isSaving ? 'Salvando…' : (isRenaming ? 'Salvar' : 'Criar'),
             ),
           ),
         ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(onPressed: _submit, child: const Text('Criar')),
-      ],
-    );
-  }
-}
-
-class _EmptyListsState extends StatelessWidget {
-  const _EmptyListsState();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.shopping_basket_outlined,
-                size: 48,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Nenhuma lista por aqui',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Toque em “Nova lista” para organizar suas próximas compras.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ],
-        ),
       ),
     );
   }
