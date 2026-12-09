@@ -1,3 +1,4 @@
+import 'package:easy_shop_list/core/widgets/app_empty_state.dart';
 import 'package:easy_shop_list/features/list_details/list_items_view_model.dart';
 import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
 import 'package:flutter/material.dart';
@@ -96,21 +97,34 @@ class ListItemsView extends ConsumerWidget {
               child: const Row(
                 spacing: 8,
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: [Text('Adicionar item à lista'), Icon(Icons.add)],
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Adicionar item à lista',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Icon(Icons.add),
+                ],
               ),
             ),
 
             const SizedBox(height: 16),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 12,
               children: [
-                Text(
-                  'Itens da lista',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    'Itens da lista',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-                Text(
-                  'Total de itens: ${itemsAsync.value?.length ?? 0}',
-                  style: Theme.of(context).textTheme.labelLarge,
+                Expanded(
+                  child: Text(
+                    'Total de itens: ${itemsAsync.value?.length ?? 0}',
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
                 ),
               ],
             ),
@@ -135,9 +149,11 @@ class ListItemsView extends ConsumerWidget {
                 ),
                 data: (items) {
                   if (items.isEmpty) {
-                    // TODO: Criar um stateless wudget pra isso aqui e estikizar como na home
-                    return const Center(
-                      child: Text('Nenhum item na lista ainda.'),
+                    return const AppEmptyState(
+                      icon: Icons.shopping_basket_outlined,
+                      title: 'Nenhum item na lista ainda',
+                      description:
+                          'Toque em “Adicionar item à lista” para começar.',
                     );
                   }
                   return ListView.separated(
