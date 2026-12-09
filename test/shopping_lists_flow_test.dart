@@ -1,4 +1,3 @@
-import 'package:easy_shop_list/core/storage/local_storage.dart';
 import 'package:easy_shop_list/core/theme/app_theme.dart';
 import 'package:easy_shop_list/features/list_details/list_items_view_model.dart';
 import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
@@ -10,15 +9,21 @@ import 'package:easy_shop_list/features/list_items/repositories/my_list_reposito
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   late MyListsRepository listsRepository;
   late ListItemsRepository itemsRepository;
 
-  setUp(() {
-    final storage = _MemoryStorage();
-    listsRepository = MyListsRepository(storage);
-    itemsRepository = ListItemsRepository(storage);
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfiNoIsolate;
+  });
+
+  setUp(() async {
+    listsRepository = MyListsRepository();
+    await listsRepository.clearLists();
+    itemsRepository = ListItemsRepository();
   });
 
   Future<void> openApp(WidgetTester tester) async {
@@ -91,22 +96,4 @@ void main() {
     expect(find.text('Banana'), findsOneWidget);
     expect(emptyState, findsNothing);
   });
-}
-
-class _MemoryStorage implements LocalStorageService {
-  final _data = <String, List<Map<String, dynamic>>>{};
-
-  @override
-  Future<List<Map<String, dynamic>>> getList(String key) async =>
-      _data[key] ?? [];
-
-  @override
-  Future<void> saveList(String key, List<Map<String, dynamic>> data) async {
-    _data[key] = data;
-  }
-
-  @override
-  Future<void> remove(String key) async {
-    _data.remove(key);
-  }
 }

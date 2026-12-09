@@ -1,29 +1,77 @@
-import 'package:easy_shop_list/core/storage/local_storage.dart';
 import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
 import 'package:easy_shop_list/features/list_details/repositories/list_items_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final listItemsRepositoryProvider = Provider<ListItemsRepository>(
-  (ref) => ListItemsRepository(LocalStorageService()),
+  (ref) => ListItemsRepository(),
 );
 
-final listItemsViewModelProvider = AsyncNotifierProvider.family<
-    ListItemsViewModel,
-    List<ListItemsModel>,
-    String>(
-  ListItemsViewModel.new,
-);
+final listItemsViewModelProvider =
+    AsyncNotifierProvider.family<
+      ListItemsViewModel,
+      List<ListItemsModel>,
+      String
+    >(ListItemsViewModel.new);
 
 class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
+  static const pageSize = ListItemsRepository.pageSize;
+
   ListItemsViewModel(this.listId);
 
   final String listId;
+  int totalCount = 0;
+  int pricedItemCount = 0;
+  double estimatedMinimum = 0;
+  bool hasMore = false;
+  bool isLoadingMore = false;
+  String? loadMoreError;
 
   ListItemsRepository get _repository => ref.read(listItemsRepositoryProvider);
 
-  /// Estado inicial: AsyncLoading até o repositório responder.
   @override
-  Future<List<ListItemsModel>> build() => _repository.getItems(listId);
+  Future<List<ListItemsModel>> build() async {
+    totalCount = await _repository.getItemCount(listId);
+    estimatedMinimum = await _repository.getEstimatedMinimum(listId);
+    pricedItemCount = await _repository.getPricedItemCount(listId);
+    final firstPage = await _repository.getItemsPage(
+      listId,
+      limit: pageSize,
+      offset: 0,
+    );
+    hasMore = firstPage.length < totalCount;
+    isLoadingMore = false;
+    loadMoreError = null;
+    return firstPage;
+  }
+
+  Future<void> loadMore() async {
+    if (!ref.mounted || isLoadingMore || !hasMore) return;
+
+    final loadedItems = state.value ?? const <ListItemsModel>[];
+    isLoadingMore = true;
+    loadMoreError = null;
+    state = AsyncData([...loadedItems]);
+    var updatedItems = loadedItems;
+
+    try {
+      debugPrint("Carregando mais produtos para a lista $listId...");
+      final nextPage = await _repository.getItemsPage(
+        listId,
+        limit: pageSize,
+        offset: loadedItems.length,
+      );
+      if (!ref.mounted) return;
+      updatedItems = [...loadedItems, ...nextPage];
+      hasMore = nextPage.isNotEmpty && updatedItems.length < totalCount;
+    } catch (_) {
+      if (!ref.mounted) return;
+      loadMoreError = 'Não foi possível carregar mais produtos.';
+    } finally {
+      isLoadingMore = false;
+      if (ref.mounted) state = AsyncData(updatedItems);
+    }
+  }
 
   Future<String?> createItem({
     required String name,
@@ -33,9 +81,6 @@ class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
     final error = _validateTyped(name: name, quantity: qtdItens, price: price);
     if (error != null) return error;
 
-    final current = await _currentItems();
-    if (current == null) return 'Não foi possível carregar a lista.';
-
     final item = ListItemsModel(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.trim(),
@@ -43,36 +88,67 @@ class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
       price: price,
     );
 
-    return _persist([...current, item]);
+    try {
+      await _repository.insertItem(listId, item);
+      if (!ref.mounted) return null;
+
+      totalCount++;
+      estimatedMinimum += (item.price ?? 0) * item.qtdItens;
+      if (item.price != null) pricedItemCount++;
+      final current = state.value ?? const <ListItemsModel>[];
+      final updatedItems = [item, ...current];
+      hasMore = updatedItems.length < totalCount;
+      state = AsyncData(updatedItems);
+      return null;
+    } catch (_) {
+      return 'Não foi possível salvar o produto.';
+    }
   }
 
   Future<String?> changeItemStatus(String id, bool bought) async {
-    final current = await _currentItems();
-    if (current == null) return 'Não foi possível carregar a lista.';
-
-    final updatedItems = current.map((item) {
-      if (item.id == id) {
-        return ListItemsModel(
-          id: item.id,
-          name: item.name,
-          qtdItens: item.qtdItens,
-          price: item.price,
-          bought: bought,
-        );
-      }
-
-      return item;
-    }).toList();
-
-    return _persist(updatedItems);
+    try {
+      await _repository.setItemBought(listId, id, bought);
+      if (!ref.mounted) return null;
+      final current = state.value ?? const <ListItemsModel>[];
+      final reordered = await _repository.getItemsPage(
+        listId,
+        limit: current.length,
+        offset: 0,
+      );
+      if (!ref.mounted) return null;
+      hasMore = reordered.length < totalCount;
+      state = AsyncData(reordered);
+      return null;
+    } catch (_) {
+      return 'Não foi possível atualizar o produto.';
+    }
   }
 
   Future<String?> deleteItem(String id) async {
-    final current = await _currentItems();
-    if (current == null) return 'Não foi possível carregar a lista.';
+    final current = state.value ?? const <ListItemsModel>[];
+    ListItemsModel? deletedItem;
+    for (final item in current) {
+      if (item.id == id) {
+        deletedItem = item;
+        break;
+      }
+    }
 
-    final updatedItems = current.where((item) => item.id != id).toList();
-    return _persist(updatedItems);
+    try {
+      await _repository.deleteItem(listId, id);
+      if (!ref.mounted) return null;
+      if (totalCount > 0) totalCount--;
+      if (deletedItem?.price != null) {
+        estimatedMinimum -= deletedItem!.price! * deletedItem.qtdItens;
+        pricedItemCount--;
+      }
+      final updatedItems = current.where((item) => item.id != id).toList();
+      hasMore = updatedItems.length < totalCount;
+      state = AsyncData(updatedItems);
+      return null;
+    } catch (_) {
+      return 'Não foi possível remover o produto.';
+    }
   }
 
   /// Valida entradas vindas de campos de texto (formulário).
@@ -88,7 +164,10 @@ class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
       return 'Informe uma quantidade válida.';
     }
 
-    final normalizedPrice = price.trim().replaceAll(',', '.');
+    final normalizedPrice = price
+        .trim()
+        .replaceAll('.', '')
+        .replaceAll(',', '.');
     if (normalizedPrice.isNotEmpty) {
       final parsedPrice = double.tryParse(normalizedPrice);
       if (parsedPrice == null || !parsedPrice.isFinite || parsedPrice < 0) {
@@ -114,27 +193,5 @@ class ListItemsViewModel extends AsyncNotifier<List<ListItemsModel>> {
     }
 
     return null;
-  }
-
-  /// Aguarda o carregamento inicial. Retorna null se ele falhou, para não
-  /// sobrescrever os dados salvos com uma lista incompleta.
-  Future<List<ListItemsModel>?> _currentItems() async {
-    try {
-      return await future;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Salva e só então atualiza o estado. Retorna mensagem de erro ou null.
-  Future<String?> _persist(List<ListItemsModel> updatedItems) async {
-    try {
-      await _repository.saveItems(listId, updatedItems);
-      if (!ref.mounted) return null;
-      state = AsyncData(updatedItems);
-      return null;
-    } catch (_) {
-      return 'Não foi possível salvar as alterações.';
-    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:easy_shop_list/features/list_details/list_items_view_model.dart'
 import 'package:easy_shop_list/features/list_details/models/list_items_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 
 class ListItemsView extends ConsumerWidget {
   const ListItemsView({super.key, required this.listId});
@@ -42,15 +43,6 @@ class ListItemsView extends ConsumerWidget {
     final itemsAsync = ref.watch(listItemsViewModelProvider(listId));
     final notifier = ref.read(listItemsViewModelProvider(listId).notifier);
 
-    final pricedItems = (itemsAsync.value ?? []).where(
-      (item) => item.price != null,
-    );
-
-    final estimatedMinimum = pricedItems.fold<double>(
-      0,
-      (total, item) => total + item.price! * item.qtdItens,
-    );
-
     return Scaffold(
       appBar: AppBar(title: const Text('Itens da Lista'), centerTitle: false),
       body: Padding(
@@ -58,7 +50,7 @@ class ListItemsView extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (pricedItems.isNotEmpty)
+            if (notifier.pricedItemCount > 0)
               Card(
                 child: ExpansionTile(
                   initiallyExpanded: true,
@@ -82,7 +74,7 @@ class ListItemsView extends ConsumerWidget {
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: [
                     Text(
-                      'R\$ ${estimatedMinimum.toStringAsFixed(2).replaceAll('.', ',')}',
+                      'R\$ ${notifier.estimatedMinimum.toStringAsFixed(2).replaceAll('.', ',')}',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
@@ -121,7 +113,7 @@ class ListItemsView extends ConsumerWidget {
                 ),
                 Expanded(
                   child: Text(
-                    'Total de itens: ${itemsAsync.value?.length ?? 0}',
+                    'Total de itens: ${notifier.totalCount}',
                     textAlign: TextAlign.end,
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
@@ -156,62 +148,95 @@ class ListItemsView extends ConsumerWidget {
                           'Toque em “Adicionar item à lista” para começar.',
                     );
                   }
-                  return ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      return _ItemRow(
-                        item: item,
-                        onToggle: (bought) async {
-                          final error = await notifier.changeItemStatus(
-                            item.id,
-                            bought,
-                          );
-                          if (!context.mounted) return;
-                          await _showError(context, error);
-                        },
-                        onRemove: () async {
-                          final shouldRemove = await showDialog<bool>(
-                            context: context,
-                            builder: (dialogContext) => AlertDialog(
-                              title: Text(
-                                'Remover item?',
-                                style: Theme.of(context).textTheme.titleLarge,
+                  return NotificationListener<ScrollNotification>(
+                    onNotification: (notification) {
+                      if (notification.metrics.extentAfter < 250) {
+                        notifier.loadMore();
+                      }
+                      return false;
+                    },
+                    child: ListView.separated(
+                      itemCount:
+                          items.length +
+                          (notifier.isLoadingMore ||
+                                  notifier.loadMoreError != null
+                              ? 1
+                              : 0),
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        if (index >= items.length) {
+                          if (notifier.loadMoreError != null) {
+                            return Center(
+                              child: TextButton(
+                                onPressed: notifier.loadMore,
+                                child: const Text('Tentar carregar novamente'),
                               ),
-                              content: Text(
-                                'Deseja remover "${item.name}" da lista?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(false),
-                                  child: const Text(
-                                    'Cancelar',
-                                    style: TextStyle(color: Colors.black),
-                                  ),
-                                ),
-                                FilledButton(
-                                  style: ButtonStyle(
-                                    backgroundColor: WidgetStateProperty.all(
-                                      Theme.of(context).colorScheme.error,
-                                    ),
-                                  ),
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(true),
-                                  child: const Text('Remover'),
-                                ),
-                              ],
+                            );
+                          }
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(
+                              child: CircularProgressIndicator(),
                             ),
                           );
-                          if (shouldRemove != true || !context.mounted) return;
+                        }
 
-                          final error = await notifier.deleteItem(item.id);
-                          if (!context.mounted) return;
-                          await _showError(context, error);
-                        },
-                      );
-                    },
+                        final item = items[index];
+                        return _ItemRow(
+                          item: item,
+                          onToggle: (bought) async {
+                            final error = await notifier.changeItemStatus(
+                              item.id,
+                              bought,
+                            );
+                            if (!context.mounted) return;
+                            await _showError(context, error);
+                          },
+                          onRemove: () async {
+                            final shouldRemove = await showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: Text(
+                                  'Remover item?',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                                content: Text(
+                                  'Deseja remover "${item.name}" da lista?',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(
+                                      dialogContext,
+                                    ).pop(false),
+                                    child: const Text(
+                                      'Cancelar',
+                                      style: TextStyle(color: Colors.black),
+                                    ),
+                                  ),
+                                  FilledButton(
+                                    style: ButtonStyle(
+                                      backgroundColor:
+                                          WidgetStateProperty.all(
+                                        Theme.of(context).colorScheme.error,
+                                      ),
+                                    ),
+                                    onPressed: () => Navigator.of(
+                                      dialogContext,
+                                    ).pop(true),
+                                    child: const Text('Remover'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (shouldRemove != true || !context.mounted) return;
+
+                            final error = await notifier.deleteItem(item.id);
+                            if (!context.mounted) return;
+                            await _showError(context, error);
+                          },
+                        );
+                      },
+                    ),
                   );
                 },
               ),
@@ -338,7 +363,10 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
       return;
     }
 
-    final priceText = priceController.text.trim().replaceAll(',', '.');
+    final priceText = priceController.text
+        .trim()
+        .replaceAll('.', '')
+        .replaceAll(',', '.');
 
     Navigator.pop(context, {
       'name': nameController.text.trim(),
@@ -382,6 +410,7 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
           TextField(
             controller: quantityController,
             keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             onChanged: (_) => setState(() => errorMessage = null),
           ),
           const SizedBox(height: 8),
@@ -391,7 +420,9 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
           ),
           TextField(
             controller: priceController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.number,
+            inputFormatters: [_BrazilianCurrencyInputFormatter()],
+            decoration: const InputDecoration(prefixText: 'R\$ '),
             onChanged: (_) => setState(() => errorMessage = null),
           ),
           if (errorMessage != null) ...[
@@ -410,6 +441,37 @@ class _ListItemsDialogState extends ConsumerState<_ListItemsDialog> {
         ),
         ElevatedButton(onPressed: addItem, child: const Text('Adicionar')),
       ],
+    );
+  }
+}
+
+class _BrazilianCurrencyInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
+
+    final centsValue = int.tryParse(digits);
+    if (centsValue == null) return oldValue;
+
+    final whole = (centsValue ~/ 100).toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+    final cents = (centsValue % 100).toString().padLeft(2, '0');
+    final formatted = '$whole,$cents';
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

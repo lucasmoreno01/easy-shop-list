@@ -1,15 +1,12 @@
+import 'package:easy_shop_list/core/storage/app_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
   ThemeModeController.new,
 );
 
 class ThemeModeController extends Notifier<ThemeMode> {
-  static const _themeModeKey = 'theme_mode';
-
-  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
   bool _userSelectedTheme = false;
 
   @override
@@ -23,7 +20,7 @@ class ThemeModeController extends Notifier<ThemeMode> {
     _userSelectedTheme = true;
 
     try {
-      await _preferences.setString(_themeModeKey, themeMode.name);
+      await AppDatabase.instance.setSetting('theme_mode', themeMode.name);
       if (ref.mounted) state = themeMode;
     } catch (_) {
       _userSelectedTheme = previousUserSelection;
@@ -33,7 +30,9 @@ class ThemeModeController extends Notifier<ThemeMode> {
 
   Future<void> _loadSavedThemeMode() async {
     try {
-      final savedThemeMode = await _preferences.getString(_themeModeKey);
+      final savedThemeMode = await AppDatabase.instance.getSetting(
+        'theme_mode',
+      );
       if (!ref.mounted || _userSelectedTheme || savedThemeMode == null) return;
 
       state = ThemeMode.values.firstWhere(

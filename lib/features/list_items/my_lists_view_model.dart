@@ -1,11 +1,11 @@
-import 'package:easy_shop_list/core/storage/local_storage.dart';
 import 'package:easy_shop_list/features/list_details/list_items_view_model.dart';
+import 'package:easy_shop_list/features/deleted_lists/deleted_lists_refresh.dart';
 import 'package:easy_shop_list/features/list_items/models/my_lists_model.dart';
 import 'package:easy_shop_list/features/list_items/repositories/my_list_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final myListsRepositoryProvider = Provider<MyListsRepository>(
-  (ref) => MyListsRepository(LocalStorageService()),
+  (ref) => MyListsRepository(),
 );
 
 final myListsViewModelProvider =
@@ -20,35 +20,20 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
   @override
   Future<List<ListModel>> build() async {
     final itemsRepository = ref.read(listItemsRepositoryProvider);
-    final deletedLists = await _repository.getDeletedLists();
     final now = DateTime.now();
-    final expiredLists = deletedLists.where((list) {
-      final deletedAt = list.deletedAt;
-      return deletedAt == null ||
-          now.difference(deletedAt) >= MyListsRepository.deletedListsRetention;
-    }).toList();
-    if (expiredLists.isNotEmpty) {
-      for (final list in expiredLists) {
-        await itemsRepository.clearItems(list.id);
-      }
-      await _repository.saveDeletedLists(
-        deletedLists
-            .where(
-              (list) => !expiredLists.any((expired) => expired.id == list.id),
-            )
-            .toList(),
-      );
-    }
+    await _repository.purgeExpiredDeletedLists(
+      now.subtract(MyListsRepository.deletedListsRetention),
+    );
 
     final lists = await _repository.getLists();
 
     return Future.wait(
       lists.map((list) async {
-        final items = await itemsRepository.getItems(list.id);
+        final itemCount = await itemsRepository.getItemCount(list.id);
         return ListModel(
           id: list.id,
           name: list.name,
-          qtdItens: items.length,
+          qtdItens: itemCount,
           totalPrice: list.totalPrice,
         );
       }),
@@ -92,30 +77,18 @@ class MyListsViewModel extends AsyncNotifier<List<ListModel>> {
     final current = await _currentLists();
     if (current == null) return 'Não foi possível carregar as listas.';
 
-    ListModel? target;
-    for (final list in current) {
-      if (list.id == id) {
-        target = list;
-        break;
-      }
-    }
-    if (target == null) return null;
+    if (!current.any((list) => list.id == id)) return null;
 
-    final deletedLists = await _repository.getDeletedLists();
     final updatedLists = current.where((list) => list.id != id).toList();
 
     try {
-      await _repository.saveDeletedLists([
-        ...deletedLists,
-        target.copyWith(deletedAt: DateTime.now()),
-      ]);
-      await _repository.saveLists(updatedLists);
-      if (ref.mounted) state = AsyncData(updatedLists);
+      await _repository.moveListToTrash(id, DateTime.now());
+      if (ref.mounted) {
+        state = AsyncData(updatedLists);
+        ref.read(deletedListsRefreshProvider.notifier).refresh();
+      }
       return null;
     } catch (_) {
-      try {
-        await _repository.saveDeletedLists(deletedLists);
-      } catch (_) {}
       return 'Não foi possível mover a lista para a lixeira.';
     }
   });
